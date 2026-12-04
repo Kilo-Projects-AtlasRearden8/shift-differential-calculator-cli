@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+shifts.json
+shift_diff_config.json
