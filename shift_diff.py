@@ -57,7 +57,7 @@ def default_config():
         "night_rate": DEFAULT_NIGHT_RATE,
         "weekend_rate": DEFAULT_WEEKEND_RATE,
         "holiday_rate": DEFAULT_HOLIDAY_RATE,
-        "holidays": [],
+        "holidays": ["2026-12-25"],
     }
 
 
@@ -185,19 +185,53 @@ def save_shifts(path, shifts):
     save_json(path, {"shifts": shifts})
 
 
+def validate_shift(date_text, start_text, end_text, rate):
+    """Validate shift inputs. Returns (error_message or None)."""
+    try:
+        parse_date(date_text)
+    except (ValueError, TypeError):
+        return f"Invalid date '{date_text}'. Use YYYY-MM-DD."
+    try:
+        parse_time(start_text)
+    except (ValueError, TypeError):
+        return f"Invalid start time '{start_text}'. Use HH:MM."
+    try:
+        parse_time(end_text)
+    except (ValueError, TypeError):
+        return f"Invalid end time '{end_text}'. Use HH:MM."
+    try:
+        rate_value = float(rate)
+    except (ValueError, TypeError):
+        return f"Invalid rate '{rate}'. Must be a number."
+    if rate_value < 0:
+        return "Rate cannot be negative."
+    start = datetime.combine(parse_date(date_text), parse_time(start_text))
+    end = datetime.combine(parse_date(date_text), parse_time(end_text))
+    if end <= start:
+        end += timedelta(days=1)
+    if end <= start:
+        return "Shift must be longer than zero hours."
+    return None
+
+
 def cmd_add(args):
+    error = validate_shift(args.date, args.start, args.end, args.rate)
+    if error:
+        print(f"Error: {error}")
+        return 1
     shifts = load_shifts(args.storage)
     shift = {
         "id": str(uuid.uuid4()),
         "date": args.date,
         "start": args.start,
         "end": args.end,
-        "base_rate": args.rate,
+        "base_rate": float(args.rate),
         "notes": args.notes or "",
     }
     shifts.append(shift)
     save_shifts(args.storage, shifts)
     print(f"Added shift {shift['id']} on {args.date} ({args.start}-{args.end})")
+    return 0
 
 
 def cmd_list(args):

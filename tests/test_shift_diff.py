@@ -3,14 +3,18 @@
 Run offline: python3 -m unittest discover tests
 """
 
+import os
+import tempfile
 import unittest
 from datetime import date, datetime, time
 
 from shift_diff import (
     compute_shift,
+    cmd_add,
     holiday_hours,
     hours,
     night_overlap,
+    validate_shift,
     weekend_hours,
 )
 
@@ -122,6 +126,30 @@ class ComputeShiftTests(unittest.TestCase):
         self.assertEqual(result["night_pay"], 36.0)    # 8 * 30 * 0.15
         self.assertEqual(result["weekend_pay"], 24.0)  # 8 * 30 * 0.10
         self.assertEqual(result["total_pay"], 300.0)
+
+
+class ValidationTests(unittest.TestCase):
+    def test_rejects_bad_date(self):
+        self.assertIsNotNone(validate_shift("not-a-date", "08:00", "16:00", 30.0))
+
+    def test_rejects_bad_time(self):
+        self.assertIsNotNone(validate_shift("2026-11-09", "25:00", "16:00", 30.0))
+
+    def test_rejects_negative_rate(self):
+        self.assertIsNotNone(validate_shift("2026-11-09", "08:00", "16:00", -5.0))
+
+    def test_accepts_valid_shift(self):
+        self.assertIsNone(validate_shift("2026-11-09", "08:00", "16:00", 30.0))
+
+    def test_cmd_add_rejects_invalid_shift(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            storage = os.path.join(tmpdir, "shifts.json")
+            args = type("Args", (), {
+                "storage": storage, "date": "bad-date", "start": "08:00",
+                "end": "16:00", "rate": 30.0, "notes": "",
+            })()
+            self.assertEqual(cmd_add(args), 1)
+            self.assertFalse(os.path.exists(storage))
 
 
 if __name__ == "__main__":
