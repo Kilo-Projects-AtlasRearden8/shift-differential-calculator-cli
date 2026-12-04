@@ -1,4 +1,10 @@
-__pycache__/
 *.py[cod]
-shifts.json
+*.pyc
+.env
+.env.*
+.venv/
+__pycache__/
+dist/*.tmp
+node_modules/
 shift_diff_config.json
+shifts.json
